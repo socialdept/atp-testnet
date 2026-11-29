@@ -348,9 +348,26 @@ class Testnet
                 "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite%' AND name NOT LIKE 'kysely%'"
             ).all().map(t => t.name);
 
+            // Single-row tables the PDS's own migrations seed (PDS 0.5.69 and
+            // later). Account creation updates their row, so deleting it makes
+            // every later createAccount fail with "no result". Keep the row and
+            // zero its counters, since the PDS holds no accounts after a reset.
+            const seeded = {
+                spaces_migration_state: [],
+                spaces_migration_stats: ['total', 'storesMigrated', 'keysPublished', 'unpublishable', 'deactivated', 'failing', 'sweepFailing'],
+            };
+
             // Disable foreign keys, truncate all tables, re-enable
             db.pragma('foreign_keys = OFF');
             for (const table of tables) {
+                if (table in seeded) {
+                    const columns = db.prepare(`PRAGMA table_info("${table}")`).all().map(c => c.name);
+                    const counters = seeded[table].filter(c => columns.includes(c));
+                    if (counters.length) {
+                        db.exec(`UPDATE "${table}" SET ${counters.map(c => `"${c}" = 0`).join(', ')}`);
+                    }
+                    continue;
+                }
                 db.exec(`DELETE FROM "${table}"`);
             }
             db.pragma('foreign_keys = ON');
