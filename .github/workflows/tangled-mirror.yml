@@ -1,0 +1,14 @@
+name: Mirror to Tangled
+
+on:
+  push:
+    branches: [main]
+    tags: ['*']
+  workflow_dispatch:
+
+jobs:
+  mirror:
+    uses: socialdept/.github/.github/workflows/tangled-mirror.yml@main
+    with:
+      repo-did: did:plc:zftssarlvgqjczf45m7s3tzp
+    secrets: inherit
